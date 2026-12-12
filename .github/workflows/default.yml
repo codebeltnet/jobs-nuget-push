@@ -32,50 +32,86 @@ on:
         required: false
         type: number
         default: 15
+      release-sha:
+        description: Authoritative release commit. Enables protected reconciliation.
+        type: string
+        default: ''
+      expected-ids:
+        description: Exact comma-separated inventory.
+        type: string
+        default: ''
+      expected-manifest:
+        description: Preflight package and symbol archive fingerprint.
+        type: string
+        default: ''
+      artifact-id:
+        description: Immutable artifact ID selected before approval.
+        type: string
+        default: ''
+      artifact-digest:
+        description: Original Actions archive digest including sha256 prefix.
+        type: string
+        default: ''
     secrets:
       NUGET_TOKEN:
         required: true
 
 jobs:
   deploy:
-    if: ${{ inputs.environment == '' }}
-    name: 🚀 Deploy v${{ inputs.version }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout-minutes }}
-    steps:
-      - name: Download Build Artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ inputs.download-build-artifact-name != '' && inputs.download-build-artifact-name || format('NuGet-{0}', inputs.configuration) }}
-
-      - name: List Build Artifacts
-        run: |
-          pwd
-          ls -R
-        shell: bash
-
-      - name: Push NuGet Packages
-        run: dotnet nuget push '${{ github.workspace }}/*.nupkg' --source ${{ inputs.source }} --api-key ${{ secrets.NUGET_TOKEN }} --skip-duplicate
-        shell: bash
-
-  deploy_environment:
-    if: ${{ inputs.environment != '' }}
     name: 🚀 Deploy v${{ inputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ inputs.timeout-minutes }}
     environment: ${{ inputs.environment }}
+    env:
+      ARTIFACT: ${{ inputs.download-build-artifact-name || format('NuGet-{0}', inputs.configuration) }}
+      RELEASE_SHA: ${{ inputs.release-sha }}
+      ARTIFACT_ID: ${{ inputs.artifact-id }}
+      DIGEST: ${{ inputs.artifact-digest }}
+      IDS: ${{ inputs.expected-ids }}
+      MANIFEST: ${{ inputs.expected-manifest }}
+      VERSION: ${{ inputs.version }}
     steps:
-      - name: Download Build Artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ inputs.download-build-artifact-name != '' && inputs.download-build-artifact-name || format('NuGet-{0}', inputs.configuration) }}
-
-      - name: List Build Artifacts
+      - name: Verify protected release and original archive
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.environment }}
+          API_KEY: ${{ secrets.NUGET_TOKEN }}
         run: |
-          pwd
-          ls -R
-        shell: bash
+          set -euo pipefail
+          if [[ -z "$API_KEY" ]]; then echo "::error::NuGet credentials required"; exit 1; fi
+          if [[ -z "$RELEASE_SHA$ARTIFACT_ID$DIGEST$IDS$MANIFEST" ]]; then exit 0; fi
+          [[ -n "$TARGET" && -n "$IDS" && "$MANIFEST" =~ ^[0-9A-F]{128}$ && "$VERSION" =~ ^[0-9][0-9A-Za-z.-]*$ ]]
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ && "$RELEASE_SHA" == "$GITHUB_SHA" ]]
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ "$(gh api "$repo/commits/refs/tags/v$VERSION" --jq .sha)" == "$RELEASE_SHA" ]]
+          gh api "$repo/actions/artifacts/$ARTIFACT_ID" |
+            jq -e --arg id "$ARTIFACT_ID" --arg name "$ARTIFACT" --arg run "$GITHUB_RUN_ID" --arg sha "$RELEASE_SHA" --arg digest "$DIGEST" '
+              (.id|tostring) == $id and .name == $name and .expired == false and .digest == $digest and
+              (.workflow_run.id|tostring) == $run and .workflow_run.head_sha == $sha' >/dev/null
+          echo "Release v$VERSION at $RELEASE_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT, artifact $ARTIFACT_ID ($DIGEST)" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Push NuGet Packages
-        run: dotnet nuget push '${{ github.workspace }}/*.nupkg' --source ${{ inputs.source }} --api-key ${{ secrets.NUGET_TOKEN }} --skip-duplicate
-        shell: bash
+      - name: Download original packages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: ${{ inputs.release-sha == '' && env.ARTIFACT || '' }}
+          artifact-ids: ${{ inputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/nuget-${{ github.run_attempt }}
+          digest-mismatch: error
+
+      - name: Install .NET for reconciliation
+        if: inputs.release-sha != ''
+        uses: codebeltnet/install-dotnet@v3
+
+      - name: Reconcile and publish
+        uses: codebeltnet/nuget-push@2bc81594c86429363bc2abec6f361da40243889f
+        with:
+          source: ${{ inputs.source }}
+          api-key: ${{ secrets.NUGET_TOKEN }}
+          package-directory: ${{ runner.temp }}/nuget-${{ github.run_attempt }}
+          version: ${{ inputs.release-sha != '' && inputs.version || '' }}
+          expected-sha: ${{ inputs.release-sha }}
+          expected-ids: ${{ inputs.expected-ids }}
+          expected-manifest: ${{ inputs.expected-manifest }}

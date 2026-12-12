@@ -28,7 +28,7 @@ To call this workflow in your GitHub repository, you can follow these steps:
 
 ```yaml
 nuget-call:
-    uses: codebeltnet/jobs-nuget-push/.github/workflows/default.yml@v2
+    uses: codebeltnet/jobs-nuget-push/.github/workflows/default.yml@v3
 ```
 
 ### Inputs
@@ -70,7 +70,7 @@ jobs:
     if: github.event_name != 'pull_request'
     name: call-nuget
     needs: [build, pack, test, sonarcloud, codecov, codeql]
-    uses: codebeltnet/jobs-nuget-push/.github/workflows/default.yml@v2
+    uses: codebeltnet/jobs-nuget-push/.github/workflows/default.yml@v3
     with:
       version: ${{ needs.build.outputs.version }}
       environment: Production
@@ -100,6 +100,12 @@ jobs:
 ### Advanced CI/CD Pipeline
 
 - Cuemon for .NET - https://github.com/gimlichael/Cuemon/blob/main/.github/workflows/pipelines.yml
+
+## Protected API-key publication
+
+Existing calls retain the source, artifact name, configuration, environment and NUGET_TOKEN contract. For nuget.org opt in with environment, release-sha, expected-ids, expected-manifest (from nuget-release-validate), artifact-id and artifact-digest (the Actions archive sha256 value). Grant contents and actions read. The live v-prefixed tag, original run, SHA, immutable ID and archive digest must match after approval. Re-run the failed job on that run. Never replace the archive. The shared nuget-push action owns all registry and symbol writes.
+
+For NuGet Trusted Publishing call nuget-push directly from the protected job in the publishing repository. A cross-repository reusable job changes job_workflow_ref. Keep this wrapper while API-key or private-feed consumers remain.
 
 ## Contributing to Reusable Workflows for NuGet Push
 
