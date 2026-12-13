@@ -17,7 +17,8 @@ if ((& $steps $withoutEnvironment) -ne (& $steps $withEnvironment)) {
   throw 'Both jobs must run identical steps.'
 }
 foreach ($expected in 'uses: codebeltnet/nuget-push@', 'api-key: ${{ secrets.NUGET_TOKEN }}', 'source: ${{ inputs.source }}', 'validate-release: ${{ inputs.validate-release }}',
-  'version: ${{ inputs.version }}', 'expected-commit-sha: ${{ inputs.expected-commit-sha }}', 'expected-package-ids: ${{ inputs.expected-package-ids }}') {
+  'version: ${{ inputs.version }}', 'expected-commit-sha: ${{ inputs.expected-commit-sha }}', 'expected-package-ids: ${{ inputs.expected-package-ids }}',
+  'verbosity-level: ${{ inputs.verbosity-level }}') {
   if (-not $withoutEnvironment.Contains($expected)) { throw "Publication must be delegated with: $expected" }
 }
 foreach ($unexpected in 'dotnet nuget push', 'trusted-publishing', 'id-token') {

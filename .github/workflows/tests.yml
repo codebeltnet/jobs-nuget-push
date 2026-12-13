@@ -61,3 +61,14 @@ jobs:
       download-build-artifact-name: Fixture-Packages
     secrets:
       NUGET_TOKEN: ${{ format('fixture-{0}', github.run_id) }}
+
+  with-verbosity:
+    name: Consumer that chooses a verbosity level
+    needs: [package]
+    uses: ./.github/workflows/default.yml
+    with:
+      version: 1.0.0
+      source: /tmp
+      verbosity-level: diag
+    secrets:
+      NUGET_TOKEN: ${{ format('fixture-{0}', github.run_id) }}
