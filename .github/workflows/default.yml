@@ -55,8 +55,10 @@ jobs:
         shell: bash
 
       - name: Push NuGet Packages
-        run: dotnet nuget push '${{ github.workspace }}/*.nupkg' --source ${{ inputs.source }} --api-key ${{ secrets.NUGET_TOKEN }} --skip-duplicate
-        shell: bash
+        uses: codebeltnet/nuget-push@0b8d00bddd85a8fadc3e951cf9a7d21aac3ef8ae # v3.0.0 candidate
+        with:
+          source: ${{ inputs.source }}
+          api-key: ${{ secrets.NUGET_TOKEN }}
 
   deploy_environment:
     if: ${{ inputs.environment != '' }}
@@ -77,5 +79,7 @@ jobs:
         shell: bash
 
       - name: Push NuGet Packages
-        run: dotnet nuget push '${{ github.workspace }}/*.nupkg' --source ${{ inputs.source }} --api-key ${{ secrets.NUGET_TOKEN }} --skip-duplicate
-        shell: bash
+        uses: codebeltnet/nuget-push@0b8d00bddd85a8fadc3e951cf9a7d21aac3ef8ae # v3.0.0 candidate
+        with:
+          source: ${{ inputs.source }}
+          api-key: ${{ secrets.NUGET_TOKEN }}
