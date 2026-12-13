@@ -32,6 +32,26 @@ on:
         required: false
         type: number
         default: 15
+      validate-release:
+        description: When true, validates the packages with codebeltnet/nuget-release-validate before pushing, using version as the release version. Requires the nuget.org source. Default is false.
+        required: false
+        type: boolean
+        default: false
+      expected-commit-sha:
+        description: Optional full Git commit SHA every package must declare as its repository commit. Applies when validate-release is true.
+        required: false
+        type: string
+        default: ''
+      expected-package-ids:
+        description: Optional comma- or newline-separated NuGet package IDs the release must contain, no more and no less. Applies when validate-release is true.
+        required: false
+        type: string
+        default: ''
+      verbosity-level:
+        description: Sets the verbosity level of nuget-push logging. Allowed values are q[uiet], m[inimal], n[ormal], d[etailed] and diag[nostic]. Default is normal, which shows the native push output as before.
+        required: false
+        type: string
+        default: 'normal'
     secrets:
       NUGET_TOKEN:
         required: true
@@ -54,9 +74,20 @@ jobs:
           ls -R
         shell: bash
 
+      - name: Install .NET for release validation
+        if: ${{ inputs.validate-release }}
+        uses: codebeltnet/install-dotnet@v3
+
       - name: Push NuGet Packages
-        run: dotnet nuget push '${{ github.workspace }}/*.nupkg' --source ${{ inputs.source }} --api-key ${{ secrets.NUGET_TOKEN }} --skip-duplicate
-        shell: bash
+        uses: codebeltnet/nuget-push@v2
+        with:
+          source: ${{ inputs.source }}
+          api-key: ${{ secrets.NUGET_TOKEN }}
+          validate-release: ${{ inputs.validate-release }}
+          version: ${{ inputs.version }}
+          expected-commit-sha: ${{ inputs.expected-commit-sha }}
+          expected-package-ids: ${{ inputs.expected-package-ids }}
+          verbosity-level: ${{ inputs.verbosity-level }}
 
   deploy_environment:
     if: ${{ inputs.environment != '' }}
@@ -76,6 +107,17 @@ jobs:
           ls -R
         shell: bash
 
+      - name: Install .NET for release validation
+        if: ${{ inputs.validate-release }}
+        uses: codebeltnet/install-dotnet@v3
+
       - name: Push NuGet Packages
-        run: dotnet nuget push '${{ github.workspace }}/*.nupkg' --source ${{ inputs.source }} --api-key ${{ secrets.NUGET_TOKEN }} --skip-duplicate
-        shell: bash
+        uses: codebeltnet/nuget-push@v2
+        with:
+          source: ${{ inputs.source }}
+          api-key: ${{ secrets.NUGET_TOKEN }}
+          validate-release: ${{ inputs.validate-release }}
+          version: ${{ inputs.version }}
+          expected-commit-sha: ${{ inputs.expected-commit-sha }}
+          expected-package-ids: ${{ inputs.expected-package-ids }}
+          verbosity-level: ${{ inputs.verbosity-level }}

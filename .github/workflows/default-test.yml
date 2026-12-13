@@ -1,0 +1,74 @@
+name: Default Test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    name: Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify workflow contracts
+        shell: pwsh
+        run: ./tests/Test-WorkflowContract.ps1
+
+  package:
+    name: Fixture package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Create a fixture package that is never published to nuget.org
+        shell: pwsh
+        run: |
+          $content = New-Item -ItemType Directory "$env:RUNNER_TEMP/content"
+          '<?xml version="1.0"?><package><metadata><id>Codebelt.JobsNuGetPush.Fixture</id><version>1.0.0</version><authors>Codebelt</authors><description>Fixture package.</description></metadata></package>' |
+            Set-Content "$content/Codebelt.JobsNuGetPush.Fixture.nuspec"
+          New-Item -ItemType Directory "$env:RUNNER_TEMP/packages" | Out-Null
+          [IO.Compression.ZipFile]::CreateFromDirectory($content, "$env:RUNNER_TEMP/packages/Codebelt.JobsNuGetPush.Fixture.1.0.0.nupkg")
+      - name: Upload with the default artifact name
+        uses: actions/upload-artifact@v7
+        with:
+          name: NuGet-Release
+          path: ${{ runner.temp }}/packages
+      - name: Upload with a custom artifact name
+        uses: actions/upload-artifact@v7
+        with:
+          name: Fixture-Packages
+          path: ${{ runner.temp }}/packages
+
+  # The hosted Ubuntu runner's temp folder always exists and is readable, so it serves as a local feed; /tmp holds unreadable systemd folders.
+  without-environment:
+    name: Existing consumer without an environment
+    needs: [package]
+    uses: ./.github/workflows/default.yml
+    with:
+      version: 1.0.0
+      source: /home/runner/work/_temp
+    secrets:
+      NUGET_TOKEN: ${{ format('fixture-{0}', github.run_id) }}
+
+  with-environment:
+    name: Existing consumer with an environment
+    needs: [package]
+    uses: ./.github/workflows/default.yml
+    with:
+      version: 1.0.0
+      environment: acceptance
+      source: /home/runner/work/_temp
+      download-build-artifact-name: Fixture-Packages
+    secrets:
+      NUGET_TOKEN: ${{ format('fixture-{0}', github.run_id) }}
+
+  with-verbosity:
+    name: Consumer that chooses a verbosity level
+    needs: [package]
+    uses: ./.github/workflows/default.yml
+    with:
+      version: 1.0.0
+      source: /home/runner/work/_temp
+      verbosity-level: diag
+    secrets:
+      NUGET_TOKEN: ${{ format('fixture-{0}', github.run_id) }}

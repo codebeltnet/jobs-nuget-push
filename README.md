@@ -17,10 +17,9 @@ This repository contains reusable workflows for deploying NuGet packages from wi
 
 - [default.yml](.github/workflows/default.yml) - the default workflow that:
   - determines the job to invoke based on the environment input,
-  - [installs the Mono SDK](https://github.com/codebeltnet/install-mono),
-  - [installs the NuGet CLI](https://github.com/codebeltnet/install-nuget),
   - downloads the NuGet build artifact,
-  - [deployes the NuGet package](https://github.com/codebeltnet/nuget-push).
+  - optionally [validates the release](https://github.com/codebeltnet/nuget-release-validate),
+  - [pushes the NuGet packages and their symbol packages](https://github.com/codebeltnet/nuget-push) with the `NUGET_TOKEN` API key.
 
 ### Usage
 
@@ -28,7 +27,7 @@ To call this workflow in your GitHub repository, you can follow these steps:
 
 ```yaml
 nuget-call:
-    uses: codebeltnet/jobs-nuget-push/.github/workflows/default.yml@v2
+    uses: codebeltnet/jobs-nuget-push/.github/workflows/default.yml@v3
 ```
 
 ### Inputs
@@ -43,13 +42,23 @@ with:
   configuration: Release
   # The source to push the package to. Default is https://api.nuget.org/v3/index.json.
   source: https://api.nuget.org/v3/index.json
-# The name of the downloaded build artifact. Default, when left empty, is 'format('NuGet-{0}', inputs.configuration)'.
+  # The name of the downloaded build artifact. Default, when left empty, is 'format('NuGet-{0}', inputs.configuration)'.
   download-build-artifact-name:
-  # Sets the verbosity level of the command. Allowed values are quiet, normal and detailed. The default is quiet.
-  verbosity-level:
   # The maximum time in minutes to allow the job to run. Default is 15 minutes.
   timeout-minutes: 15
+  # When true, validates the packages before pushing, using version as the release version.
+  # Requires the nuget.org source. Default is false.
+  validate-release: false
+  # Optional full Git commit SHA every package must declare as its repository commit.
+  expected-commit-sha:
+  # Optional comma- or newline-separated NuGet package IDs the release must contain.
+  expected-package-ids:
+  # Sets the verbosity level of nuget-push logging: q[uiet], m[inimal], n[ormal], d[etailed] or diag[nostic].
+  # Default is normal, which shows the native push output.
+  verbosity-level: normal
 ```
+
+Without `validate-release`, `version` only names the job, exactly as before. Trusted Publishing is not available here: a nuget.org Trusted Publishing policy is bound to the workflow that runs the publication job, so callers that publish with Trusted Publishing use [nuget-push](https://github.com/codebeltnet/nuget-push) in their own protected job instead.
 
 ### Secrets
 
@@ -70,7 +79,7 @@ jobs:
     if: github.event_name != 'pull_request'
     name: call-nuget
     needs: [build, pack, test, sonarcloud, codecov, codeql]
-    uses: codebeltnet/jobs-nuget-push/.github/workflows/default.yml@v2
+    uses: codebeltnet/jobs-nuget-push/.github/workflows/default.yml@v3
     with:
       version: ${{ needs.build.outputs.version }}
       environment: Production
