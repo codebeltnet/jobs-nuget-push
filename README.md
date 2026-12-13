@@ -53,6 +53,9 @@ with:
   expected-commit-sha:
   # Optional comma- or newline-separated NuGet package IDs the release must contain.
   expected-package-ids:
+  # Sets the verbosity level of nuget-push logging: q[uiet], m[inimal], n[ormal], d[etailed] or diag[nostic].
+  # Default is normal, which shows the native push output.
+  verbosity-level: normal
 ```
 
 Without `validate-release`, `version` only names the job, exactly as before. Trusted Publishing is not available here: a nuget.org Trusted Publishing policy is bound to the workflow that runs the publication job, so callers that publish with Trusted Publishing use [nuget-push](https://github.com/codebeltnet/nuget-push) in their own protected job instead.
