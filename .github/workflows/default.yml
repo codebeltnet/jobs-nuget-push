@@ -47,6 +47,11 @@ on:
         required: false
         type: string
         default: ''
+      verbosity-level:
+        description: Sets the verbosity level of nuget-push logging. Allowed values are q[uiet], m[inimal], n[ormal], d[etailed] and diag[nostic]. Default is normal, which shows the native push output as before.
+        required: false
+        type: string
+        default: 'normal'
     secrets:
       NUGET_TOKEN:
         required: true
@@ -82,6 +87,7 @@ jobs:
           version: ${{ inputs.version }}
           expected-commit-sha: ${{ inputs.expected-commit-sha }}
           expected-package-ids: ${{ inputs.expected-package-ids }}
+          verbosity-level: ${{ inputs.verbosity-level }}
 
   deploy_environment:
     if: ${{ inputs.environment != '' }}
@@ -114,3 +120,4 @@ jobs:
           version: ${{ inputs.version }}
           expected-commit-sha: ${{ inputs.expected-commit-sha }}
           expected-package-ids: ${{ inputs.expected-package-ids }}
+          verbosity-level: ${{ inputs.verbosity-level }}
