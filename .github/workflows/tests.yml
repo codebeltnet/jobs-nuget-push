@@ -1,0 +1,63 @@
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    name: Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Verify workflow contracts
+        shell: pwsh
+        run: ./tests/Test-WorkflowContract.ps1
+
+  package:
+    name: Fixture package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Create a fixture package that is never published to nuget.org
+        shell: pwsh
+        run: |
+          $content = New-Item -ItemType Directory "$env:RUNNER_TEMP/content"
+          '<?xml version="1.0"?><package><metadata><id>Codebelt.JobsNuGetPush.Fixture</id><version>1.0.0</version><authors>Codebelt</authors><description>Fixture package.</description></metadata></package>' |
+            Set-Content "$content/Codebelt.JobsNuGetPush.Fixture.nuspec"
+          New-Item -ItemType Directory "$env:RUNNER_TEMP/packages" | Out-Null
+          [IO.Compression.ZipFile]::CreateFromDirectory($content, "$env:RUNNER_TEMP/packages/Codebelt.JobsNuGetPush.Fixture.1.0.0.nupkg")
+      - name: Upload with the default artifact name
+        uses: actions/upload-artifact@v7
+        with:
+          name: NuGet-Release
+          path: ${{ runner.temp }}/packages
+      - name: Upload with a custom artifact name
+        uses: actions/upload-artifact@v7
+        with:
+          name: Fixture-Packages
+          path: ${{ runner.temp }}/packages
+
+  # The hosted runner's /tmp folder is an always-present local feed, so publication succeeds without a network source.
+  without-environment:
+    name: Existing consumer without an environment
+    needs: [package]
+    uses: ./.github/workflows/default.yml
+    with:
+      version: 1.0.0
+      source: /tmp
+    secrets:
+      NUGET_TOKEN: ${{ format('fixture-{0}', github.run_id) }}
+
+  with-environment:
+    name: Existing consumer with an environment
+    needs: [package]
+    uses: ./.github/workflows/default.yml
+    with:
+      version: 1.0.0
+      environment: acceptance
+      source: /tmp
+      download-build-artifact-name: Fixture-Packages
+    secrets:
+      NUGET_TOKEN: ${{ format('fixture-{0}', github.run_id) }}
