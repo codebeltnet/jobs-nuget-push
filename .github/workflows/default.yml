@@ -79,7 +79,7 @@ jobs:
         uses: codebeltnet/install-dotnet@v3
 
       - name: Push NuGet Packages
-        uses: codebeltnet/nuget-push@a38410e99d44646c46de2ef6812ce24a855899f8 # v2.1.0 candidate
+        uses: codebeltnet/nuget-push@v2
         with:
           source: ${{ inputs.source }}
           api-key: ${{ secrets.NUGET_TOKEN }}
@@ -112,7 +112,7 @@ jobs:
         uses: codebeltnet/install-dotnet@v3
 
       - name: Push NuGet Packages
-        uses: codebeltnet/nuget-push@a38410e99d44646c46de2ef6812ce24a855899f8 # v2.1.0 candidate
+        uses: codebeltnet/nuget-push@v2
         with:
           source: ${{ inputs.source }}
           api-key: ${{ secrets.NUGET_TOKEN }}
