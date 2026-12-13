@@ -32,6 +32,21 @@ on:
         required: false
         type: number
         default: 15
+      validate-release:
+        description: When true, validates the packages with codebeltnet/nuget-release-validate before pushing, using version as the release version. Requires the nuget.org source. Default is false.
+        required: false
+        type: boolean
+        default: false
+      expected-commit-sha:
+        description: Optional full Git commit SHA every package must declare as its repository commit. Applies when validate-release is true.
+        required: false
+        type: string
+        default: ''
+      expected-package-ids:
+        description: Optional comma- or newline-separated NuGet package IDs the release must contain, no more and no less. Applies when validate-release is true.
+        required: false
+        type: string
+        default: ''
     secrets:
       NUGET_TOKEN:
         required: true
@@ -54,11 +69,19 @@ jobs:
           ls -R
         shell: bash
 
+      - name: Install .NET for release validation
+        if: ${{ inputs.validate-release }}
+        uses: codebeltnet/install-dotnet@v3
+
       - name: Push NuGet Packages
         uses: codebeltnet/nuget-push@0b8d00bddd85a8fadc3e951cf9a7d21aac3ef8ae # v3.0.0 candidate
         with:
           source: ${{ inputs.source }}
           api-key: ${{ secrets.NUGET_TOKEN }}
+          validate-release: ${{ inputs.validate-release }}
+          version: ${{ inputs.version }}
+          expected-commit-sha: ${{ inputs.expected-commit-sha }}
+          expected-package-ids: ${{ inputs.expected-package-ids }}
 
   deploy_environment:
     if: ${{ inputs.environment != '' }}
@@ -78,8 +101,16 @@ jobs:
           ls -R
         shell: bash
 
+      - name: Install .NET for release validation
+        if: ${{ inputs.validate-release }}
+        uses: codebeltnet/install-dotnet@v3
+
       - name: Push NuGet Packages
         uses: codebeltnet/nuget-push@0b8d00bddd85a8fadc3e951cf9a7d21aac3ef8ae # v3.0.0 candidate
         with:
           source: ${{ inputs.source }}
           api-key: ${{ secrets.NUGET_TOKEN }}
+          validate-release: ${{ inputs.validate-release }}
+          version: ${{ inputs.version }}
+          expected-commit-sha: ${{ inputs.expected-commit-sha }}
+          expected-package-ids: ${{ inputs.expected-package-ids }}
